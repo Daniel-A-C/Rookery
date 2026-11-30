@@ -50,7 +50,31 @@
 
 ---
 
-## Quick Start
+## Build & Install (macOS App)
+
+Install Rookery as a standalone macOS application in `/Applications/Rookery.app` so you can launch it from Spotlight, Raycast, or `/Applications` without using a terminal:
+
+```sh
+# 1. Install frontend dependencies (first time only)
+npm install
+
+# 2. Build Rookery.app and install it to /Applications/Rookery.app
+make install
+
+# 3. Launch Rookery (or open it from Spotlight / Raycast / Applications)
+make open
+```
+
+Other handy `make` targets:
+
+```sh
+make dev        # Run in development mode with live reload
+make build      # Build target/release/bundle/macos/Rookery.app without installing
+make test       # Run workspace unit tests
+make check      # Format + run the full local CI verification suite
+```
+
+## Quick Start (Development)
 
 ```bash
 # 1. Install frontend dependencies & build the tray popover UI
@@ -62,9 +86,6 @@ cargo test --workspace
 
 # 3. Launch Rookery in development mode
 npm run dev
-
-# 4. Build optimized release binary
-cargo build -p rookery-host --release
 ```
 
 ## License
