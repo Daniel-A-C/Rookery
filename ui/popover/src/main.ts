@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import {
   api,
   AppManifest,
@@ -3384,6 +3385,17 @@ btnDebugResetWorld.addEventListener("click", async () => {
       api.getSettings(),
       api.getCatalog(),
     ]);
+    getVersion()
+      .then((ver) => {
+        const footerVer = document.getElementById("footer-version");
+        if (footerVer) footerVer.textContent = `Rookery v${ver} · MIT`;
+        if (!updater.getState().currentVersion) {
+          updateStatusText.textContent = `Rookery v${ver}`;
+        }
+      })
+      .catch(() => {
+        // Ignore outside Tauri runtime
+      });
     appCatalog = catalog;
     try {
       localStorage.setItem("rookery_catalog", JSON.stringify(catalog));

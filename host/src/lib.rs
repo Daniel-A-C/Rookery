@@ -193,7 +193,8 @@ pub fn run() {
                 log::warn!("failed to write initial settings heartbeat: {e}");
             }
 
-            let apps_dir = Some(resolve_apps_dir(&config_dir));
+            let resource_dir = app.path().resource_dir().ok();
+            let apps_dir = Some(resolve_apps_dir(&config_dir, resource_dir.as_deref()));
             if let Some(ref d) = apps_dir {
                 let _ = std::fs::create_dir_all(d);
                 log::info!("external apps directory resolved to {}", d.display());
@@ -292,20 +293,97 @@ pub fn run() {
     });
 }
 
-fn resolve_apps_dir(config_dir: &std::path::Path) -> std::path::PathBuf {
-    let mut candidates = vec![
+fn resolve_apps_dir(
+    config_dir: &std::path::Path,
+    resource_dir: Option<&std::path::Path>,
+) -> std::path::PathBuf {
+    // In debug builds, prefer the local workspace `apps/` directory for fast live iteration.
+    if cfg!(debug_assertions) {
+        let mut dev_candidates = vec![
+            std::path::PathBuf::from("apps"),
+            std::path::PathBuf::from("../apps"),
+        ];
+        if let Some(workspace_root) = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
+            dev_candidates.push(workspace_root.join("apps"));
+        }
+        for candidate in dev_candidates {
+            if candidate.is_dir() {
+                return std::fs::canonicalize(&candidate).unwrap_or(candidate);
+            }
+        }
+    }
+
+    // In installed release bundles, seed bundled SDK apps from the read-only bundle
+    // resource directory into the writable user config directory (`<config_dir>/apps`).
+    let user_apps_dir = config_dir.join("apps");
+    if let Some(bundled_apps) = resource_dir.map(|r| r.join("apps")).filter(|p| p.is_dir()) {
+        if let Err(e) = seed_bundled_apps(&bundled_apps, &user_apps_dir) {
+            log::warn!(
+                "failed to seed bundled apps from {} to {}: {e}",
+                bundled_apps.display(),
+                user_apps_dir.display()
+            );
+        }
+        return user_apps_dir;
+    }
+
+    // Fallback for unbundled release binaries run from a source checkout.
+    for candidate in [
         std::path::PathBuf::from("apps"),
         std::path::PathBuf::from("../apps"),
-    ];
-    if let Some(workspace_root) = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
-        candidates.push(workspace_root.join("apps"));
-    }
-    for candidate in candidates {
+    ] {
         if candidate.is_dir() {
             return std::fs::canonicalize(&candidate).unwrap_or(candidate);
         }
     }
-    config_dir.join("apps")
+
+    user_apps_dir
+}
+
+/// Recursively sync bundled apps from `src` (read-only app bundle resources) into
+/// `dst` (writable user config directory).
+///
+/// Code and manifest files are refreshed when changed so app upgrades propagate cleanly,
+/// while files inside `media/` directories are only copied if missing so user-dropped
+/// GIFs/videos and custom apps are never overwritten or deleted.
+fn seed_bundled_apps(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    seed_bundled_apps_inner(src, dst, false)
+}
+
+fn seed_bundled_apps_inner(
+    src: &std::path::Path,
+    dst: &std::path::Path,
+    preserve_existing: bool,
+) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let file_name = entry.file_name();
+        let src_path = entry.path();
+        let dst_path = dst.join(&file_name);
+        let file_type = entry.file_type()?;
+
+        if file_type.is_dir() {
+            let is_media_dir = preserve_existing
+                || file_name
+                    .to_str()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("media"));
+            seed_bundled_apps_inner(&src_path, &dst_path, is_media_dir)?;
+        } else if file_type.is_file() {
+            if preserve_existing && dst_path.exists() {
+                continue;
+            }
+            let needs_copy = match (std::fs::read(&src_path), std::fs::read(&dst_path)) {
+                (Ok(src_bytes), Ok(dst_bytes)) => src_bytes != dst_bytes,
+                (Ok(_), Err(_)) => true,
+                (Err(e), _) => return Err(e),
+            };
+            if needs_copy {
+                std::fs::copy(&src_path, &dst_path)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn spawn_governor_thread(app: AppHandle) {
@@ -444,4 +522,66 @@ fn spawn_governor_thread(app: AppHandle) {
             }
         })
         .expect("failed to spawn governor thread");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seed_bundled_apps_copies_fresh_and_preserves_user_media() {
+        let src = tempfile::tempdir().expect("src tempdir");
+        let dst = tempfile::tempdir().expect("dst tempdir");
+
+        let src_app = src.path().join("dynamic-wallpaper");
+        let src_media = src_app.join("media");
+        std::fs::create_dir_all(&src_media).expect("create src media");
+        std::fs::write(src_app.join("rookery.toml"), "version = \"1.0.0\"\n").unwrap();
+        std::fs::write(src_app.join("index.html"), "<html>v1</html>").unwrap();
+        std::fs::write(src_media.join("ambient-twilight-loop.gif"), b"GIF89a-v1").unwrap();
+
+        // First seed on fresh install
+        seed_bundled_apps(src.path(), dst.path()).expect("initial seed");
+        let dst_app = dst.path().join("dynamic-wallpaper");
+        assert_eq!(
+            std::fs::read_to_string(dst_app.join("index.html")).unwrap(),
+            "<html>v1</html>"
+        );
+        assert_eq!(
+            std::fs::read(dst_app.join("media/ambient-twilight-loop.gif")).unwrap(),
+            b"GIF89a-v1"
+        );
+
+        // User drops custom media and a custom app into their writable apps dir
+        std::fs::write(dst_app.join("media/my-video.mp4"), b"user-video").unwrap();
+        std::fs::write(
+            dst_app.join("media/ambient-twilight-loop.gif"),
+            b"user-edited",
+        )
+        .unwrap();
+        let custom_app = dst.path().join("my-custom-app");
+        std::fs::create_dir_all(&custom_app).unwrap();
+        std::fs::write(custom_app.join("rookery.toml"), "id = \"custom\"\n").unwrap();
+
+        // Simulate app upgrade with updated bundled code & media
+        std::fs::write(src_app.join("index.html"), "<html>v2</html>").unwrap();
+        std::fs::write(src_media.join("ambient-twilight-loop.gif"), b"GIF89a-v2").unwrap();
+
+        seed_bundled_apps(src.path(), dst.path()).expect("upgrade seed");
+
+        // Code is refreshed to v2, while user media and custom apps are preserved untouched
+        assert_eq!(
+            std::fs::read_to_string(dst_app.join("index.html")).unwrap(),
+            "<html>v2</html>"
+        );
+        assert_eq!(
+            std::fs::read(dst_app.join("media/my-video.mp4")).unwrap(),
+            b"user-video"
+        );
+        assert_eq!(
+            std::fs::read(dst_app.join("media/ambient-twilight-loop.gif")).unwrap(),
+            b"user-edited"
+        );
+        assert!(custom_app.join("rookery.toml").is_file());
+    }
 }

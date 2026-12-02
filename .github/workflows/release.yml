@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.100.0
 
       - name: Add macOS Universal targets
         if: matrix.platform == 'macos-latest'
@@ -63,7 +63,25 @@ jobs:
           projectPath: host
           tagName: ${{ github.event.inputs.tag || github.ref_name }}
           releaseName: 'Rookery ${{ github.event.inputs.tag || github.ref_name }}'
-          releaseBody: 'Automated release containing one-click native installers for macOS (.dmg) and Windows (.msi/.exe).'
-          releaseDraft: false
+          releaseBody: |
+            ## Rookery — Living Worlds & Ambient Simulations for Your Desktop
+
+            Download the installer for your platform below:
+            - **macOS (Apple Silicon & Intel Universal)**: `Rookery_*_universal.dmg` — open the `.dmg` and drag **Rookery** into **Applications**.
+            - **Windows (64-bit)**: `Rookery_*_x64-setup.exe` or `Rookery_*_x64_en-US.msi` — run the installer.
+
+            ### First-Launch Note (Unsigned Open-Source Build)
+            Rookery is currently an unsigned open-source build:
+            - **macOS**: If macOS says *"Apple could not verify Rookery"*, either open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
+              ```sh
+              xattr -cr /Applications/Rookery.app
+              ```
+            - **Windows**: If Windows SmartScreen appears, click **More info → Run anyway**.
+
+            ### What's Inside
+            - **6 Built-in GPU Realms**: The Living ASCII Rookery, Tranquil Koi Pond, Cosmic Nebula, Orbital Haven, Shinjuku Rain, and Gothic Metropolis.
+            - **3 Bundled Open-SDK Realms**: Aurora Waves (HTML5 Canvas), Dynamic Wallpaper (GIF/Video loop deck), and Twilight Fireflies (Custom WGSL Shader).
+            - **Lightweight & Power-Aware**: Auto-pauses at 0 FPS when occluded, throttles on battery, and exports icon-free PNG snapshots, 5s GIF loops, and 60 FPS MP4 videos.
+          releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

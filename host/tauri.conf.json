@@ -20,6 +20,16 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "resources": {
+      "../apps/aurora-waves/rookery.toml": "apps/aurora-waves/rookery.toml",
+      "../apps/aurora-waves/index.html": "apps/aurora-waves/index.html",
+      "../apps/fireflies/rookery.toml": "apps/fireflies/rookery.toml",
+      "../apps/fireflies/scene.wgsl": "apps/fireflies/scene.wgsl",
+      "../apps/dynamic-wallpaper/rookery.toml": "apps/dynamic-wallpaper/rookery.toml",
+      "../apps/dynamic-wallpaper/index.html": "apps/dynamic-wallpaper/index.html",
+      "../apps/dynamic-wallpaper/media/README.md": "apps/dynamic-wallpaper/media/README.md",
+      "../apps/dynamic-wallpaper/media/ambient-twilight-loop.gif": "apps/dynamic-wallpaper/media/ambient-twilight-loop.gif"
+    },
     "macOS": {
       "infoPlist": "Info.plist"
     },
@@ -33,7 +43,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQxNzMyQ0EyQkMwQkI1MDQKUldRRXRRdThvaXh6MFhQTFBZYnRGZEo5ak9iYldKekJYMDVYalVwUzFyWjhUc2R4RWpRZWxFZ0gK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYzMDlERkRBNEE3NzVDN0EKUldSNlhIZEsydDhKWTVEYktrVUZ1SjNOSThTcHMwa2crdFZla3lYWmtIVjY1OXB6Vm1Nc1NvcmgK",
       "endpoints": [
         "https://github.com/Daniel-A-C/Rookery/releases/latest/download/latest.json"
       ]
