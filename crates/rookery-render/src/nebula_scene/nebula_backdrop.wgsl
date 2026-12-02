@@ -146,7 +146,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let d = p - wp;
         let d2 = dot(d, d);
         if (d2 < 0.08) {
-            let falloff = exp(-d2 * 42.0);
+            let falloff = exp(-d2 * 42.0) * smoothstep(0.08, 0.015, d2);
             let strength = length(w.zw);
             stir_warp -= w.zw * falloff * 0.16;
             stir_glow += falloff * strength * 0.42;
@@ -203,11 +203,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let sp = vec2<f32>((s.x - 0.5) * aspect, s.y - 0.5);
         let d2 = dot(p - sp, p - sp);
         if (d2 < 0.24) {
-            let scatter = exp(-d2 * 28.0) * s.z * (0.20 + 0.80 * gas_density);
+            let edge_fade = smoothstep(0.24, 0.06, d2);
+            let scatter = exp(-d2 * 28.0) * edge_fade * s.z * (0.20 + 0.80 * gas_density);
             let s_col = mix(u.star_warm.rgb, u.star_cool.rgb, s.w);
             color += s_col * scatter * 0.14;
             // Extra rim illumination on nearby dust cliffs
-            color += s_col * rim_edge * exp(-d2 * 16.0) * s.z * 0.22;
+            color += s_col * rim_edge * exp(-d2 * 16.0) * edge_fade * s.z * 0.22;
         }
     }
 
@@ -233,14 +234,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let pp = vec2<f32>((u.pulsar_data.x - 0.5) * aspect, u.pulsar_data.y - 0.5);
         let dp = p - pp;
         let dist = length(dp);
-        if (dist > 0.002 && dist < 0.85) {
+        if (dist > 0.001 && dist < 0.85) {
             let dir = dp / dist;
             let beam_dir = vec2<f32>(cos(u.pulsar_data.z), sin(u.pulsar_data.z));
-            let align = abs(dot(dir, beam_dir));
-            let cone = pow(clamp(align, 0.0, 1.0), 48.0);
-            let atten = exp(-dist * 3.0);
+            let align = clamp(abs(dot(dir, beam_dir)), 0.0, 1.0);
+            let cone = pow(align, 44.0) * 0.78 + pow(align, 14.0) * 0.22;
+            let radial_fade = smoothstep(0.85, 0.12, dist);
+            let inner_fade = smoothstep(0.001, 0.025, dist);
+            let atten = exp(-dist * 2.8) * radial_fade * radial_fade * inner_fade;
             let pulse = 0.78 + 0.22 * sin(u.pulsar_data.w);
-            color += u.star_cool.rgb * cone * atten * pulsar_intensity * pulse * (0.16 + 0.35 * gas_density);
+            let beam_glow = cone * atten * (0.16 + 0.35 * gas_density);
+            let core_aura = exp(-dist * dist * 55.0) * smoothstep(0.35, 0.0, dist) * 0.12;
+            color += u.star_cool.rgb * (beam_glow + core_aura) * pulsar_intensity * pulse;
         }
     }
 

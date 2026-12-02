@@ -42,9 +42,9 @@ pub use manifest::{
     ScheduleMode,
 };
 pub use nebula::{
-    Comet, ConstellationEdge, CosmicNebulaState, CosmicNebulaStats, DustMote, Meteor,
-    NEBULA_PALETTE_COUNT, NEBULA_PALETTE_NAMES, NebulaPalette, NebulaSoundCue, NurseryStar, Pulsar,
-    Shockwave, StarStage, StirWake,
+    Comet, ConstellationEdge, CosmicNebulaState, CosmicNebulaStats, DustFlowRegime, DustMote,
+    Meteor, NEBULA_PALETTE_COUNT, NEBULA_PALETTE_NAMES, NebulaPalette, NebulaSoundCue, NurseryStar,
+    Pulsar, Shockwave, StarStage, StirWake,
 };
 pub use orbital::{
     ALL_CAMERA_FEEDS, AgentKind, AgentZone, CameraDrone, CameraFeedId, CameraLayout,

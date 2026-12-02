@@ -55,7 +55,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
         let core = exp(-r * r * 68.0) * 1.45;
-        let corona = exp(-r * 6.5) * 0.52;
+        let corona = exp(-r * 6.5) * 0.52 * smoothstep(1.0, 0.45, r);
 
         // 3 axes separated by 60 degrees (classic JWST hexagonal mirror spikes)
         let d0 = abs(uv.y);
@@ -84,7 +84,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let ring_band = exp(-pow((r - ring_r) * 10.5, 2.0));
         let spiral = 0.55 + 0.45 * sin(angle * 3.0 - time * 4.5 + r * 9.0);
         let pinch_core = exp(-r * r * mix(22.0, 75.0, collapse)) * (0.65 + 0.9 * collapse);
-        let halo = exp(-r * 4.2) * 0.35;
+        let halo = exp(-r * 4.2) * 0.35 * smoothstep(1.0, 0.45, r);
 
         let rgb = vec3<f32>(1.0, 0.96, 0.86) * pinch_core + col * (ring_band * spiral * 0.85 + halo);
         return vec4<f32>(rgb * intensity, 0.0);

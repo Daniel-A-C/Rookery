@@ -167,6 +167,44 @@ pub struct StirWake {
     pub max_age: f32,
 }
 
+/// Evolving cosmic current regime governing how stardust motes drift across the nebula.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum DustFlowRegime {
+    /// Sweeping, undulating interstellar rivers that carry sparkles in graceful ribbons.
+    #[default]
+    Streams = 0,
+    /// Counter-rotating drifting curl vortices that swirl sparkles into temporary spiral arms.
+    Eddies = 1,
+    /// Buoyant open currents and depth shear that break up clusters and spread sparkles wide.
+    Dispersion = 2,
+    /// Soft, shifting harmonic convergence that lets sparkles loosely gather into luminous filaments.
+    Filaments = 3,
+}
+
+impl DustFlowRegime {
+    pub fn index(self) -> u8 {
+        self as u8
+    }
+
+    pub fn from_u8(idx: u8) -> Self {
+        match idx % 4 {
+            0 => Self::Streams,
+            1 => Self::Eddies,
+            2 => Self::Dispersion,
+            _ => Self::Filaments,
+        }
+    }
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+
+fn default_dust_regime_timer() -> f32 {
+    28.0
+}
+
 /// A lightweight luminous stardust mote drifting through the nebula currents.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DustMote {
@@ -246,6 +284,25 @@ pub struct CosmicNebulaState {
     pub(crate) next_meteor_in: f32,
     pub(crate) comet_trail_accum: f32,
     pub(crate) graph_dirty: bool,
+
+    /// Current evolving cosmic current regime for stardust motes.
+    #[serde(default)]
+    pub dust_regime: DustFlowRegime,
+    /// Previous cosmic current regime during smooth crossfades.
+    #[serde(default)]
+    pub prev_dust_regime: DustFlowRegime,
+    /// Blend progress from `prev_dust_regime` (0.0) to `dust_regime` (1.0).
+    #[serde(default = "default_one")]
+    pub dust_regime_blend: f32,
+    /// Countdown (seconds) until the next cosmic current regime shift.
+    #[serde(default = "default_dust_regime_timer")]
+    pub(crate) next_dust_regime_in: f32,
+    /// Current stream direction angle (radians) for directional flow variety.
+    #[serde(default)]
+    pub(crate) dust_stream_angle: f32,
+    /// Target stream direction angle smoothly interpolated toward on regime shifts.
+    #[serde(default)]
+    pub(crate) target_dust_stream_angle: f32,
 
     #[serde(skip)]
     pub pending_sounds: Vec<NebulaSoundCue>,
@@ -342,6 +399,9 @@ impl CosmicNebulaState {
             intensity: 0.85,
         };
 
+        let initial_stream_angle = rng.range(0.0, TAU);
+        let initial_regime_in = rng.range(24.0, 38.0);
+
         let mut state = Self {
             version: COSMIC_NEBULA_STATE_VERSION,
             seed,
@@ -378,6 +438,12 @@ impl CosmicNebulaState {
             next_meteor_in: 7.5,
             comet_trail_accum: 0.0,
             graph_dirty: true,
+            dust_regime: DustFlowRegime::Streams,
+            prev_dust_regime: DustFlowRegime::Streams,
+            dust_regime_blend: 1.0,
+            next_dust_regime_in: initial_regime_in,
+            dust_stream_angle: initial_stream_angle,
+            target_dust_stream_angle: initial_stream_angle,
             pending_sounds: Vec::new(),
         };
 
@@ -616,5 +682,68 @@ mod tests {
         assert_eq!(state.prev_palette, NebulaPalette::CarinaCliffs);
         assert_eq!(state.palette, NebulaPalette::PillarsOfCreation);
         assert!((state.palette_blend - 0.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn dust_motes_vary_regimes_and_resist_long_term_clumping() {
+        let mut state = CosmicNebulaState::new(42);
+        let mut seen_regimes = [false; 4];
+        seen_regimes[state.dust_regime.index() as usize] = true;
+
+        // Simulate 4 minutes of cosmic evolution at 20 Hz
+        for _ in 0..4_800 {
+            state.update(0.05, false, None);
+            seen_regimes[state.dust_regime.index() as usize] = true;
+        }
+
+        let distinct_regimes = seen_regimes.iter().filter(|&&v| v).count();
+        assert!(
+            distinct_regimes >= 3,
+            "expected at least 3 distinct dust flow regimes over 4 minutes, saw {distinct_regimes}"
+        );
+
+        // Check spatial distribution across an 8x6 grid (48 cells; uniform average ~9.4 motes/cell)
+        let mut cells = [0usize; 48];
+        for m in &state.dust {
+            let cx = ((m.pos[0] / WORLD_W).rem_euclid(1.0) * 8.0) as usize % 8;
+            let cy = ((m.pos[1] / WORLD_H).rem_euclid(1.0) * 6.0) as usize % 6;
+            cells[cy * 8 + cx] += 1;
+        }
+        let occupied = cells.iter().filter(|&&c| c > 0).count();
+        let max_cell = *cells.iter().max().unwrap_or(&0);
+        assert!(
+            occupied >= 34,
+            "dust motes clumped into too few cells ({occupied}/48 occupied)"
+        );
+        assert!(
+            max_cell <= 55,
+            "single grid cell accumulated too many dust motes ({max_cell}/450)"
+        );
+    }
+
+    #[test]
+    fn artificial_dust_clump_disperses_gracefully() {
+        let mut state = CosmicNebulaState::new(77);
+        for m in &mut state.dust {
+            m.pos = [WORLD_W * 0.5, WORLD_H * 0.5];
+            m.vel = [0.0, 0.0];
+        }
+
+        // Advance 20 seconds
+        for _ in 0..400 {
+            state.update(0.05, false, None);
+        }
+
+        // Measure mean distance from the clump center
+        let mean_dist: f32 = state
+            .dust
+            .iter()
+            .map(|m| (m.pos[0] - WORLD_W * 0.5).hypot(m.pos[1] - WORLD_H * 0.5))
+            .sum::<f32>()
+            / state.dust.len() as f32;
+        assert!(
+            mean_dist > 110.0,
+            "expected clumped dust motes to disperse, mean distance was only {mean_dist:.1}"
+        );
     }
 }
