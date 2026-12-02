@@ -41,5 +41,6 @@ If you prefer running individual checks or need to isolate an issue:
 ## Cross-Platform Awareness
 - CI runs on both **`macos-latest`** and **`windows-latest`**.
 - Never assume macOS-specific APIs or file paths. Always use `#[cfg(target_os = "macos")]` / `#[cfg(target_os = "windows")]` or platform abstractions in `rookery-platform`.
+- **Cross-platform floating-point determinism**: macOS ARM64 (`libSystem`) and Windows x86_64 (`ucrtbase`) `libm` implementations can differ by 1 ULP on `sin`/`cos`/`hypot`. In long-running chaotic simulation tests, assert time-averaged / multi-seed statistical invariants rather than tight single-snapshot thresholds.
 - When adding new crate dependencies, ensure licenses comply with [deny.toml](file:///Users/danielcarroll/Documents/programs/Rookery/deny.toml) (`cargo-deny check licenses sources`).
 

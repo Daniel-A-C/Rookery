@@ -686,39 +686,67 @@ mod tests {
 
     #[test]
     fn dust_motes_vary_regimes_and_resist_long_term_clumping() {
-        let mut state = CosmicNebulaState::new(42);
-        let mut seen_regimes = [false; 4];
-        seen_regimes[state.dust_regime.index() as usize] = true;
-
-        // Simulate 4 minutes of cosmic evolution at 20 Hz
-        for _ in 0..4_800 {
-            state.update(0.05, false, None);
+        // Test across multiple seeds and time-averaged samples so assertions verify genuine
+        // dispersion/variety rather than a single snapshot sensitive to 1-ULP libm differences
+        // between macOS ARM64 and Windows x86_64 or transient supernova shockwave cavities.
+        for seed in [42u64, 77, 123] {
+            let mut state = CosmicNebulaState::new(seed);
+            let mut seen_regimes = [false; 4];
             seen_regimes[state.dust_regime.index() as usize] = true;
-        }
 
-        let distinct_regimes = seen_regimes.iter().filter(|&&v| v).count();
-        assert!(
-            distinct_regimes >= 3,
-            "expected at least 3 distinct dust flow regimes over 4 minutes, saw {distinct_regimes}"
-        );
+            let mut occupied_sum = 0usize;
+            let mut occupied_min = usize::MAX;
+            let mut max_cell_sum = 0usize;
+            let mut max_cell_peak = 0usize;
+            let mut samples = 0usize;
 
-        // Check spatial distribution across an 8x6 grid (48 cells; uniform average ~9.4 motes/cell)
-        let mut cells = [0usize; 48];
-        for m in &state.dust {
-            let cx = ((m.pos[0] / WORLD_W).rem_euclid(1.0) * 8.0) as usize % 8;
-            let cy = ((m.pos[1] / WORLD_H).rem_euclid(1.0) * 6.0) as usize % 6;
-            cells[cy * 8 + cx] += 1;
+            // Simulate 4 minutes of cosmic evolution at 20 Hz, sampling every 10 seconds
+            for tick in 1..=4_800 {
+                state.update(0.05, false, None);
+                seen_regimes[state.dust_regime.index() as usize] = true;
+
+                if tick % 200 == 0 {
+                    let mut cells = [0usize; 48];
+                    for m in &state.dust {
+                        let cx = ((m.pos[0] / WORLD_W).rem_euclid(1.0) * 8.0) as usize % 8;
+                        let cy = ((m.pos[1] / WORLD_H).rem_euclid(1.0) * 6.0) as usize % 6;
+                        cells[cy * 8 + cx] += 1;
+                    }
+                    let occupied = cells.iter().filter(|&&c| c > 0).count();
+                    let max_cell = *cells.iter().max().unwrap_or(&0);
+                    occupied_sum += occupied;
+                    occupied_min = occupied_min.min(occupied);
+                    max_cell_sum += max_cell;
+                    max_cell_peak = max_cell_peak.max(max_cell);
+                    samples += 1;
+                }
+            }
+
+            let distinct_regimes = seen_regimes.iter().filter(|&&v| v).count();
+            assert!(
+                distinct_regimes >= 3,
+                "seed {seed}: expected at least 3 distinct dust flow regimes over 4 minutes, saw {distinct_regimes}"
+            );
+
+            let mean_occupied = occupied_sum as f32 / samples as f32;
+            let mean_max_cell = max_cell_sum as f32 / samples as f32;
+            assert!(
+                mean_occupied >= 32.0,
+                "seed {seed}: dust motes clumped on average ({mean_occupied:.1}/48 occupied)"
+            );
+            assert!(
+                occupied_min >= 22,
+                "seed {seed}: dust motes collapsed into too few cells ({occupied_min}/48 min occupied)"
+            );
+            assert!(
+                mean_max_cell <= 45.0,
+                "seed {seed}: average peak cell density too high ({mean_max_cell:.1}/450)"
+            );
+            assert!(
+                max_cell_peak <= 95,
+                "seed {seed}: peak cell density spiked too high ({max_cell_peak}/450)"
+            );
         }
-        let occupied = cells.iter().filter(|&&c| c > 0).count();
-        let max_cell = *cells.iter().max().unwrap_or(&0);
-        assert!(
-            occupied >= 34,
-            "dust motes clumped into too few cells ({occupied}/48 occupied)"
-        );
-        assert!(
-            max_cell <= 55,
-            "single grid cell accumulated too many dust motes ({max_cell}/450)"
-        );
     }
 
     #[test]

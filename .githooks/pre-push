@@ -20,3 +20,13 @@ fi
 # 2. Run the full local CI suite (fmt, clippy -D warnings, tests, bench budgets, UI build).
 echo "[pre-push] Running local CI verification (npm run check:ci)..."
 npm run check:ci
+
+# 3. Run core simulation tests in release mode to catch optimization/FMA/float-rounding sensitivity.
+echo "[pre-push] Running rookery-core release tests (float/codegen parity check)..."
+cargo test -p rookery-core --release
+
+# 4. Run license & supply-chain audit when cargo-deny is installed locally (matches CI licenses job).
+if command -v cargo-deny >/dev/null 2>&1; then
+  echo "[pre-push] Running cargo-deny license & source audit..."
+  cargo deny check licenses sources
+fi
