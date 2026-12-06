@@ -433,6 +433,12 @@ impl HostState {
                         rate_str,
                         None,
                     );
+                    self.catalog_state.set_control_value(
+                        "cosmic-nebula",
+                        "color_palette",
+                        format!("{}: {}", n.palette.index(), palette_name),
+                        None,
+                    );
                     NebulaStatus {
                         seed: n.seed,
                         stars_active: n.stats.stars_active,

@@ -579,7 +579,7 @@ impl AppCatalog {
                         id: "cycle_palette".into(),
                         label: "Next Region".into(),
                         icon: Some("palette".into()),
-                        tooltip: Some("Shift smoothly across Carina Cliffs, Pillars of Creation, Horsehead Crimson, Helix Violet, and Veil Aurora".into()),
+                        tooltip: Some("Shift smoothly across 10 curated JWST / Hubble cosmic regions".into()),
                     },
                     AppControl::Slider {
                         id: "color_speed".into(),

@@ -760,6 +760,7 @@ const btnNebulaComet = el<HTMLButtonElement>("btn-nebula-comet");
 const btnNebulaMeteors = el<HTMLButtonElement>("btn-nebula-meteors");
 const btnNebulaChart = el<HTMLButtonElement>("btn-nebula-chart");
 const btnNebulaPalette = el<HTMLButtonElement>("btn-nebula-palette");
+const selectNebulaPalette = el<HTMLSelectElement>("select-nebula-palette");
 const sliderNebulaColorSpeed = el<HTMLInputElement>(
   "slider-cosmic-nebula-color_speed",
 );
@@ -1779,6 +1780,13 @@ function renderStatus(s: HostStatus): void {
     statNebulaPalette.textContent = s.nebula.palette_name;
     statNebulaSupernovae.textContent = String(s.nebula.supernovae_total);
     btnNebulaChart.classList.toggle("active", Boolean(s.nebula.star_chart_enabled));
+    const nebulaPaletteVal = String(s.nebula.palette_idx);
+    if (
+      document.activeElement !== selectNebulaPalette &&
+      selectNebulaPalette.value !== nebulaPaletteVal
+    ) {
+      selectNebulaPalette.value = nebulaPaletteVal;
+    }
   }
 
   // Orbital Haven Stats & Direct Camera/Layout/Theme Sync
@@ -2274,6 +2282,21 @@ btnNebulaPalette.addEventListener("click", () => {
     "Shifted cosmic nebula region!",
     () => api.executeAppAction("cosmic-nebula", "cycle_palette", {}),
   );
+});
+
+selectNebulaPalette.addEventListener("change", async () => {
+  const idx = Number(selectNebulaPalette.value);
+  const label =
+    selectNebulaPalette.selectedOptions[0]?.textContent?.trim() || "Cosmic Region";
+  try {
+    const s = await api.executeAppAction("cosmic-nebula", "set_palette", {
+      value: idx,
+    });
+    renderStatus(s);
+    showNotification("palette", `Cosmic Region: ${label}`);
+  } catch (e) {
+    console.error("nebula set_palette select error:", e);
+  }
 });
 
 const sendNebulaColorSpeed = createCoalescedCaller(async (val: number) => {

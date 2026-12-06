@@ -5,7 +5,7 @@
 //! - Expanding supernova shockwaves that sweep stardust and seed new starbirth along their rim
 //! - Dual-tail comets, periodic meteor showers, and a sweeping neutron-star pulsar beacon
 //! - Cursor-sculpted gas/plasma stir wakes and 450 physics-driven stardust motes
-//! - 5 curated JWST / Hubble region palettes with smooth crossfades
+//! - 10 curated JWST / Hubble region palettes with smooth crossfades
 //! - Toggleable Astral Cartography constellation graph
 
 mod lifecycle;
@@ -28,13 +28,18 @@ pub const MAX_METEORS: usize = 16;
 pub const MAX_STIR_WAKES: usize = 12;
 pub const DUST_MOTE_COUNT: usize = 450;
 
-pub const NEBULA_PALETTE_COUNT: usize = 5;
+pub const NEBULA_PALETTE_COUNT: usize = 10;
 pub const NEBULA_PALETTE_NAMES: [&str; NEBULA_PALETTE_COUNT] = [
     "Carina Cliffs",
     "Pillars of Creation",
     "Horsehead Crimson",
     "Helix Violet",
     "Veil Aurora",
+    "Orion Sapphire",
+    "Lagoon Ember",
+    "Tarantula Emerald",
+    "Crab Supernova",
+    "Sombrero Silver",
 ];
 
 /// Curated JWST / Hubble deep-space region palettes.
@@ -51,6 +56,16 @@ pub enum NebulaPalette {
     HelixViolet = 3,
     /// Supernova remnant filaments: void navy, gossamer emerald-mint & cyan ribbons, warm peach dust.
     VeilAurora = 4,
+    /// M42 Great Orion Nebula: deep cobalt void, electric sapphire & periwinkle ionized core, icy blue rims.
+    OrionSapphire = 5,
+    /// M8 Lagoon Nebula infrared: umbral charcoal void, volcanic scarlet-orange clouds, molten gold rims.
+    LagoonEmber = 6,
+    /// 30 Doradus Tarantula Nebula: deep forest-slate void, vibrant emerald & citrine-lime filaments.
+    TarantulaEmerald = 7,
+    /// M1 Crab Nebula composite: abyssal violet-slate void, synchrotron cyan core & coral-vermilion shell.
+    CrabSupernova = 8,
+    /// M104 Sombrero / Ghost monochrome infrared: obsidian void, cool platinum-silver clouds & pearl-gold mist.
+    SombreroSilver = 9,
 }
 
 impl NebulaPalette {
@@ -64,7 +79,12 @@ impl NebulaPalette {
             1 => Self::PillarsOfCreation,
             2 => Self::HorseheadCrimson,
             3 => Self::HelixViolet,
-            _ => Self::VeilAurora,
+            4 => Self::VeilAurora,
+            5 => Self::OrionSapphire,
+            6 => Self::LagoonEmber,
+            7 => Self::TarantulaEmerald,
+            8 => Self::CrabSupernova,
+            _ => Self::SombreroSilver,
         }
     }
 
@@ -658,7 +678,10 @@ mod tests {
         for expected in 1..=NEBULA_PALETTE_COUNT {
             let p = state.cycle_palette();
             assert_eq!(p.index() as usize, expected % NEBULA_PALETTE_COUNT);
+            assert_eq!(NebulaPalette::from_u8(p.index()), p);
+            assert_eq!(p.name(), NEBULA_PALETTE_NAMES[p.index() as usize]);
         }
+        assert_eq!(state.palette, NebulaPalette::CarinaCliffs);
     }
 
     #[test]

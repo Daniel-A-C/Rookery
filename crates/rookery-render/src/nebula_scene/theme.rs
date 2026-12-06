@@ -66,6 +66,56 @@ pub fn palette_for(p: NebulaPalette) -> NebulaVisualPalette {
             star_cool: [0.56, 1.00, 0.90, 1.0],
             chart_accent: [0.52, 0.98, 0.80, 1.0],
         },
+        NebulaPalette::OrionSapphire => NebulaVisualPalette {
+            deep_space: [0.006, 0.012, 0.048, 1.0],
+            gas_primary: [0.08, 0.24, 0.72, 1.0],
+            gas_secondary: [0.44, 0.56, 0.96, 1.0],
+            dust_dark: [0.014, 0.018, 0.052, 1.0],
+            rim_glow: [0.72, 0.92, 1.00, 1.0],
+            star_warm: [1.00, 0.84, 0.68, 1.0],
+            star_cool: [0.68, 0.88, 1.00, 1.0],
+            chart_accent: [0.64, 0.82, 1.00, 1.0],
+        },
+        NebulaPalette::LagoonEmber => NebulaVisualPalette {
+            deep_space: [0.024, 0.010, 0.010, 1.0],
+            gas_primary: [0.72, 0.18, 0.06, 1.0],
+            gas_secondary: [0.98, 0.60, 0.14, 1.0],
+            dust_dark: [0.044, 0.016, 0.010, 1.0],
+            rim_glow: [1.00, 0.88, 0.46, 1.0],
+            star_warm: [1.00, 0.80, 0.44, 1.0],
+            star_cool: [1.00, 0.94, 0.80, 1.0],
+            chart_accent: [1.00, 0.72, 0.34, 1.0],
+        },
+        NebulaPalette::TarantulaEmerald => NebulaVisualPalette {
+            deep_space: [0.008, 0.022, 0.016, 1.0],
+            gas_primary: [0.10, 0.54, 0.22, 1.0],
+            gas_secondary: [0.54, 0.78, 0.18, 1.0],
+            dust_dark: [0.014, 0.032, 0.018, 1.0],
+            rim_glow: [0.76, 1.00, 0.48, 1.0],
+            star_warm: [1.00, 0.94, 0.56, 1.0],
+            star_cool: [0.64, 1.00, 0.80, 1.0],
+            chart_accent: [0.66, 0.98, 0.48, 1.0],
+        },
+        NebulaPalette::CrabSupernova => NebulaVisualPalette {
+            deep_space: [0.014, 0.012, 0.030, 1.0],
+            gas_primary: [0.06, 0.48, 0.68, 1.0],
+            gas_secondary: [0.92, 0.30, 0.20, 1.0],
+            dust_dark: [0.032, 0.016, 0.024, 1.0],
+            rim_glow: [1.00, 0.62, 0.44, 1.0],
+            star_warm: [1.00, 0.76, 0.56, 1.0],
+            star_cool: [0.50, 0.96, 1.00, 1.0],
+            chart_accent: [0.54, 0.92, 0.98, 1.0],
+        },
+        NebulaPalette::SombreroSilver => NebulaVisualPalette {
+            deep_space: [0.014, 0.016, 0.022, 1.0],
+            gas_primary: [0.34, 0.38, 0.48, 1.0],
+            gas_secondary: [0.72, 0.66, 0.56, 1.0],
+            dust_dark: [0.024, 0.024, 0.028, 1.0],
+            rim_glow: [0.92, 0.94, 1.00, 1.0],
+            star_warm: [1.00, 0.92, 0.78, 1.0],
+            star_cool: [0.84, 0.90, 1.00, 1.0],
+            chart_accent: [0.88, 0.88, 0.94, 1.0],
+        },
     }
 }
 
@@ -90,5 +140,57 @@ pub fn lerp_palette(a: NebulaVisualPalette, b: NebulaVisualPalette, t: f32) -> N
         star_warm: lerp4(a.star_warm, b.star_warm, smooth),
         star_cool: lerp4(a.star_cool, b.star_cool, smooth),
         chart_accent: lerp4(a.chart_accent, b.chart_accent, smooth),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rookery_core::nebula::NEBULA_PALETTE_COUNT;
+
+    #[test]
+    fn all_nebula_palettes_are_valid_and_distinct() {
+        let palettes: Vec<NebulaVisualPalette> = (0..NEBULA_PALETTE_COUNT as u8)
+            .map(|i| palette_for(NebulaPalette::from_u8(i)))
+            .collect();
+
+        for (i, p) in palettes.iter().enumerate() {
+            for c in [
+                p.deep_space,
+                p.gas_primary,
+                p.gas_secondary,
+                p.dust_dark,
+                p.rim_glow,
+                p.star_warm,
+                p.star_cool,
+                p.chart_accent,
+            ] {
+                for ch in c {
+                    assert!(
+                        (0.0..=1.0).contains(&ch),
+                        "palette {i} has out-of-range channel {ch}"
+                    );
+                }
+            }
+        }
+
+        for i in 0..palettes.len() {
+            for j in (i + 1)..palettes.len() {
+                let a = palettes[i];
+                let b = palettes[j];
+                let dist_sq: f32 = (0..3)
+                    .map(|k| {
+                        let d1 = a.gas_primary[k] - b.gas_primary[k];
+                        let d2 = a.gas_secondary[k] - b.gas_secondary[k];
+                        let d3 = a.rim_glow[k] - b.rim_glow[k];
+                        d1 * d1 + d2 * d2 + d3 * d3
+                    })
+                    .sum();
+                assert!(
+                    dist_sq > 0.08,
+                    "palettes {i} and {j} are too similar (dist_sq={dist_sq:.4})"
+                );
+            }
+        }
     }
 }
